@@ -121,6 +121,25 @@ static void VR_Wheel( CpMesh &m, float x, float z, float dropMetres, float steer
 	m.Cylinder(c, axis, r, halfW, CP_TYRE, CP_HUB, CP_TYRE_MARK, vrWheelSpin, 18);
 }
 
+// A simple driving glove at a controller pose
+static void VR_Glove( CpMesh &m, const glm::vec3 &pos, const glm::quat &rot, bool highlight )
+{
+	glm::mat3 r = glm::mat3_cast(rot);
+	uint32_t c = highlight ? RGBA_MAKE(230, 190, 60, 255) : RGBA_MAKE(70, 70, 82, 255);
+	auto box = [&](glm::vec3 lo, glm::vec3 hi)
+	{
+		glm::vec3 p[8];
+		for (int i = 0; i < 8; i++)
+			p[i] = pos + r * glm::vec3((i & 1) ? hi.x : lo.x, (i & 2) ? hi.y : lo.y, (i & 4) ? hi.z : lo.z);
+		m.Quad(p[0], p[1], p[3], p[2], c); m.Quad(p[4], p[5], p[7], p[6], c);
+		m.Quad(p[0], p[1], p[5], p[4], c); m.Quad(p[2], p[3], p[7], p[6], c);
+		m.Quad(p[0], p[2], p[6], p[4], c); m.Quad(p[1], p[3], p[7], p[5], c);
+	};
+	// palm and fingers around the grip (grip pose: -z forward along the fingers' closing direction)
+	box(glm::vec3(-0.025f, -0.045f, -0.02f), glm::vec3(0.025f, 0.045f, 0.06f));
+	box(glm::vec3(-0.03f, -0.04f, -0.06f), glm::vec3(0.03f, 0.04f, -0.02f));
+}
+
 // Builds the cockpit for this frame (wheels bounce/spin, steering wheel turns)
 static void VR_BuildCockpit( CpMesh &m )
 {
@@ -200,25 +219,34 @@ static void VR_BuildCockpit( CpMesh &m )
 
 	// steering wheel (tilted towards the driver)
 	{
-		glm::vec3 centre(0.0f, -0.47f, -0.44f);
-		glm::mat4 tilt = glm::rotate(glm::mat4(1.0f), glm::radians(-48.0f), glm::vec3(1, 0, 0));
+		glm::vec3 centre = VR_WHEEL_CENTRE;
+		glm::mat4 tilt = glm::rotate(glm::mat4(1.0f), glm::radians(VR_WHEEL_TILT_DEG), glm::vec3(1, 0, 0));
 		tilt = glm::rotate(tilt, vrSteerAngle, glm::vec3(0, 0, 1));
 		auto P = [&](float x, float y) { return centre + glm::vec3(tilt * glm::vec4(x, y, 0, 0)); };
 		const int seg = 18;
-		const float R = 0.16f;
+		const float R = VR_WHEEL_RADIUS;
+		bool anyNear = (vrHands[0].nearRim && !vrHands[0].grabbing) || (vrHands[1].nearRim && !vrHands[1].grabbing);
 		for (int i = 0; i < seg; i++)
 		{
 			float a0 = 2.0f * (float)PI * i / seg, a1 = 2.0f * (float)PI * (i + 1) / seg;
-			m.Tube(P(R * cosf(a0), R * sinf(a0)), P(R * cosf(a1), R * sinf(a1)), 0.018f, (i == seg / 4) ? CP_FRAME_HI : CP_BLACK, 6);
+			uint32_t rim = (i == seg / 4) ? CP_FRAME_HI : (anyNear ? RGBA_MAKE(70, 70, 60, 255) : CP_BLACK);
+			m.Tube(P(R * cosf(a0), R * sinf(a0)), P(R * cosf(a1), R * sinf(a1)), 0.02f, rim, 6);
 		}
-		// gloves on the rim while steering with the controllers
-		if (vrHandsOnWheel)
+		// hands: holding the rim, or free at the controller position
+		for (int h = 0; h < 2; h++)
 		{
-			for (int h = -1; h <= 1; h += 2)
+			const VRHandState &hs = vrHands[h];
+			if (!hs.valid || vrWheelMode == 0 || GameMode != GAME_IN_PROGRESS) continue;
+			if (hs.grabbing)
 			{
-				glm::vec3 g = P(h * R, 0.0f);
-				m.Box(g - glm::vec3(0.035f, 0.035f, 0.035f), g + glm::vec3(0.035f, 0.035f, 0.035f), RGBA_MAKE(60, 60, 70, 255));
+				// glove wrapped around the rim at the grab point (turns with the wheel)
+				float a = hs.rimOffset;
+				glm::vec3 g = P(R * cosf(a), R * sinf(a));
+				glm::vec3 t = glm::normalize(P(R * cosf(a + 0.3f), R * sinf(a + 0.3f)) - g);
+				m.Tube(g - t * 0.045f, g + t * 0.045f, 0.034f, RGBA_MAKE(70, 70, 82, 255), 8);
 			}
+			else
+				VR_Glove(m, hs.pos, hs.rot, hs.nearRim);
 		}
 		m.Tube(P(-R, 0), P(R, 0), 0.012f, CP_CHROME, 5);
 		m.Tube(P(0, 0), P(0, -R), 0.012f, CP_CHROME, 5);

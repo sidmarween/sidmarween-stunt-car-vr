@@ -5,6 +5,7 @@
 
 #define GLM_FORCE_RADIANS
 #include <glm/glm.hpp>
+#include <glm/gtc/quaternion.hpp>
 
 struct VRInput {
 	float lx = 0, ly = 0;          // left thumbstick
@@ -17,6 +18,7 @@ struct VRInput {
 	// controller positions in seat space (metres, same space as the eye poses)
 	bool handValid[2] = {false, false};    // 0 = left, 1 = right
 	glm::vec3 handPos[2];
+	glm::quat handRot[2];
 };
 
 struct VRHaptics {

@@ -67,8 +67,98 @@ bool vrAnalogPedals = true;
 float vrThrottle = 0.0f, vrBrake = 0.0f;
 
 static int vrCockpitMode = 0;			// 0 = 3D cockpit, 1 = original 2D cockpit panel
-static int vrWheelMode = 1;				// 1 = steer by turning both controllers like a steering wheel
-static bool vrHandsOnWheel = false;		// wheel steering active this frame (both controllers tracked)
+static int vrWheelMode = 1;				// 1 = grab the steering wheel in the car with the grip buttons
+static bool vrHandsOnWheel = false;		// at least one hand holds the wheel this frame
+
+// the steering wheel in seat space (also used to draw it, see vr_cockpit3d.inc)
+static const glm::vec3 VR_WHEEL_CENTRE(0.0f, -0.47f, -0.44f);
+#define VR_WHEEL_TILT_DEG	(-48.0f)
+#define VR_WHEEL_RADIUS		0.16f
+#define VR_WHEEL_GRAB_DIST	0.13f		// how close a hand must be to the rim to grab it
+#define VR_WHEEL_MAX_ANGLE	2.1f		// ~120 degrees lock to lock each way
+
+struct VRHandState
+{
+	bool valid = false;
+	bool nearRim = false;
+	bool grabbing = false;
+	float lastAngle = 0.0f;		// hand angle around the wheel at the last frame
+	float rimOffset = 0.0f;		// where on the rim the hand holds it (relative to the wheel rotation)
+	glm::vec3 pos;
+	glm::quat rot;
+};
+static VRHandState vrHands[2];
+static float vrWheelAngle = 0.0f;		// > 0: turned left (anticlockwise)
+static bool vrGrabPulse[2] = {false, false};
+
+// hand position -> (angle around the wheel, distance to the rim)
+static void VR_WheelLocal( const glm::vec3 &p, float *angle, float *rimDist )
+{
+	glm::mat4 tilt = glm::rotate(glm::mat4(1.0f), glm::radians(VR_WHEEL_TILT_DEG), glm::vec3(1, 0, 0));
+	glm::vec3 l = glm::vec3(glm::inverse(tilt) * glm::vec4(p - VR_WHEEL_CENTRE, 0.0f));
+	float r = sqrtf(l.x * l.x + l.y * l.y);
+	*angle = atan2f(l.y, l.x);
+	*rimDist = sqrtf((r - VR_WHEEL_RADIUS) * (r - VR_WHEEL_RADIUS) + l.z * l.z);
+}
+
+static float VR_WrapPi( float a )
+{
+	while (a > (float)PI) a -= 2.0f * (float)PI;
+	while (a < -(float)PI) a += 2.0f * (float)PI;
+	return a;
+}
+
+static void VR_UpdateWheel( const VRInput &in, float dt )
+{
+	float grip[2] = {in.lgrip, in.rgrip};
+	float delta = 0.0f;
+	int holding = 0;
+	for (int h = 0; h < 2; h++)
+	{
+		VRHandState &hs = vrHands[h];
+		vrGrabPulse[h] = false;
+		hs.valid = in.handValid[h];
+		if (!hs.valid || vrWheelMode == 0 || GameMode != GAME_IN_PROGRESS)
+		{
+			hs.grabbing = false;
+			hs.nearRim = false;
+			continue;
+		}
+		hs.pos = in.handPos[h];
+		hs.rot = in.handRot[h];
+		float ang, dist;
+		VR_WheelLocal(hs.pos, &ang, &dist);
+		hs.nearRim = dist < VR_WHEEL_GRAB_DIST;
+		bool pressed = grip[h] > 0.6f, released = grip[h] < 0.35f;
+		if (!hs.grabbing && pressed && hs.nearRim)
+		{
+			hs.grabbing = true;
+			hs.lastAngle = ang;
+			hs.rimOffset = ang - vrWheelAngle;
+			vrGrabPulse[h] = true;
+		}
+		else if (hs.grabbing && released)
+			hs.grabbing = false;
+		if (hs.grabbing)
+		{
+			delta += VR_WrapPi(ang - hs.lastAngle);
+			hs.lastAngle = ang;
+			holding++;
+		}
+	}
+	vrHandsOnWheel = holding > 0;
+	if (holding)
+		vrWheelAngle += delta / holding;
+	else
+	{
+		// self centring when let go
+		float back = 3.0f * dt;
+		if (fabsf(vrWheelAngle) <= back) vrWheelAngle = 0.0f;
+		else vrWheelAngle -= (vrWheelAngle > 0 ? back : -back);
+	}
+	if (vrWheelAngle > VR_WHEEL_MAX_ANGLE) vrWheelAngle = VR_WHEEL_MAX_ANGLE;
+	if (vrWheelAngle < -VR_WHEEL_MAX_ANGLE) vrWheelAngle = -VR_WHEEL_MAX_ANGLE;
+}
 static float vrSteerAmount = 0.0f;		// -1 (full left) .. +1 (full right)
 static float vrSteerPwm = 0.0f;			// the physics only knows left/right: pulse it for partial steering
 static int vrSteerDecision = 0;
@@ -462,16 +552,14 @@ static void VR_HandleInput( const VRInput &in )
 
 	// steering amount: thumbstick wins when pushed, otherwise the "wheel" formed by both controllers
 	float stick = fabsf(in.lx) > fabsf(in.rx) ? in.lx : in.rx;
-	vrHandsOnWheel = (vrWheelMode == 1) && in.handValid[0] && in.handValid[1];
+	VR_UpdateWheel(in, 1.0f / 72.0f);
 	if (fabsf(stick) > 0.2f)
 	{
 		vrSteerAmount = (stick > 0 ? 1.0f : -1.0f) * std::min(1.0f, (fabsf(stick) - 0.2f) / 0.6f);
 	}
-	else if (vrHandsOnWheel)
+	else if (vrHandsOnWheel || fabsf(vrWheelAngle) > 0.001f)
 	{
-		glm::vec3 d = in.handPos[1] - in.handPos[0];
-		float ang = atan2f(d.y, d.x);		// > 0: wheel turned to the left (anticlockwise)
-		vrHandWheelAngle = ang;
+		float ang = vrWheelAngle;		// > 0: wheel turned to the left (anticlockwise)
 		float a = fabsf(ang) < VR_WHEEL_DEADZONE ? 0.0f : (fabsf(ang) - VR_WHEEL_DEADZONE) / (VR_WHEEL_FULL_LOCK - VR_WHEEL_DEADZONE);
 		if (a > 1.0f) a = 1.0f;
 		vrSteerAmount = (ang > 0 ? -1.0f : 1.0f) * a;
@@ -555,12 +643,15 @@ bool VR_GameUpdate( double dt, const VRInput &in, VRHaptics *haptics )
 		float target = 0.0f;
 		if (VR_IsRace() && GameMode == GAME_IN_PROGRESS)
 		{
-			if (vrHandsOnWheel && !vrStickSteering)
-				target = std::max(-2.0f, std::min(2.0f, vrHandWheelAngle));	// wheel follows the hands 1:1
+			if (!vrStickSteering && (vrHandsOnWheel || fabsf(vrWheelAngle) > 0.001f))
+				target = vrWheelAngle;	// the grabbed wheel
 			else
 				target = -vrSteerAmount * 1.4f;
 		}
-		vrSteerAngle += (target - vrSteerAngle) * std::min(1.0f, static_cast<float>(dt) * 15.0f);
+		if (!vrStickSteering && (vrHandsOnWheel || fabsf(vrWheelAngle) > 0.001f))
+			vrSteerAngle = target;		// no lag while holding the wheel
+		else
+			vrSteerAngle += (target - vrSteerAngle) * std::min(1.0f, static_cast<float>(dt) * 15.0f);
 		float ms = VR_SpeedKmh() / 3.6f;
 		vrWheelSpin = fmodf(vrWheelSpin - ms * static_cast<float>(dt) / 0.36f, 2.0f * (float)PI);
 	}
@@ -577,6 +668,12 @@ bool VR_GameUpdate( double dt, const VRInput &in, VRHaptics *haptics )
 		vrLastHoles = nholes;
 		haptics->left = haptics->right = (vrHapticTimer > 0.0f) ? vrHapticAmp : 0.0f;
 		vrHapticTimer -= static_cast<float>(dt);
+		// short click when a hand grabs the wheel, light buzz while the hand can grab it
+		for (int h = 0; h < 2; h++)
+		{
+			float &out = h ? haptics->right : haptics->left;
+			if (vrGrabPulse[h]) out = std::max(out, 0.7f);
+		}
 	}
 	return true;
 }

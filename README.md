@@ -8,7 +8,7 @@ Grundlage ist der Open-Source-Nachbau [Stunt Car Remake](https://github.com/ptit
 
 - **Fahrersitz in 3D:** Du sitzt im Auto und kannst dich frei umsehen, Strecke, Gegner, Himmel, Boden und die Berge am Horizont sind echte 3D-Objekte.
 - **3D-Cockpit:** Überrollbügel, Armaturenbrett, Lenkrad, das sich mit dem Stick dreht, die verchromten V8-Ansaugrohre auf der Motorhaube und federnde, drehende Vorderräder. Auf dem Armaturenbrett ein Display mit **Geschwindigkeit in km/h**, Runde, Boost, Abstand zum Gegner und Schaden.
-- **Lenkrad-Steuerung:** Halte beide Controller vor dir wie ein Lenkrad und dreh sie – das Lenkrad im Auto dreht sich mit, deine Hände liegen darauf. Halber Einschlag = halbe Lenkung.
+- **Greifbares Lenkrad:** Deine Hände sind im Auto zu sehen. Fass das Lenkrad mit den Grip-Tasten an (es leuchtet auf, wenn du nah genug bist, beim Zugreifen vibriert der Controller) und dreh es – mit einer oder beiden Händen. Loslassen: es stellt sich von selbst gerade.
 - **Analoge Pedale:** Der rechte Trigger gibt je nach Druck mehr oder weniger Gas, beim Loslassen rollt das Auto aus. Der linke Trigger bremst kräftig (und setzt im Stand langsam zurück).
 - Das **Original-2D-Cockpit** gibt es weiterhin (Klick auf den rechten Stick).
 - **Flüssig statt ruckelig:** Das Original bewegt die Welt nur ~8× pro Sekunde. In VR werden Kamera und Gegner zwischen den Physik-Schritten interpoliert und laufen mit 72–120 Hz.
@@ -30,9 +30,9 @@ Grundlage ist der Open-Source-Nachbau [Stunt Car Remake](https://github.com/ptit
 | Menü | (A) | Strecke auswählen / Rennen starten |
 | Menü | (X) | Super League an/aus |
 | Vorschau | (B) / (X) | Zurück zum Menü / Landschaft wechseln |
-| Rennen | beide Controller wie ein Lenkrad drehen | Lenken (stufenlos) |
+| Rennen | Lenkrad mit Grip greifen und drehen | Lenken (stufenlos) |
 | Rennen | Stick links/rechts | Lenken (geht immer, hat Vorrang) |
-| überall | linken Stick klicken | Lenkrad-Steuerung an/aus |
+| überall | linken Stick klicken | greifbares Lenkrad an/aus |
 | Rennen | rechter Trigger | Gas (analog) |
 | Rennen | linker Trigger | Bremse (analog), im Stand rückwärts |
 | Rennen | (A) (ohne Lenkrad-Steuerung auch Grip) | Boost |

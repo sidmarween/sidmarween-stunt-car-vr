@@ -85,13 +85,22 @@ int main(int argc, char** argv)
 			else if (err < -25) in.lx = 1.0f;
 		}
 		if (getenv("WHEELTEST")) {
-			// steer with "controllers": proportional wheel angle from the lateral error
+			// grab the virtual wheel at 9 and 3 o'clock and turn it (proportional to the lateral error)
 			in.lx = 0;
-			float ang = st.touching ? std::max(-1.2f, std::min(1.2f, err * 0.006f)) : 0.0f;   // err>0 -> steer left -> positive angle
-			in.handValid[0] = in.handValid[1] = true;
-			in.handPos[0] = glm::vec3(-0.2f * cosf(ang), -0.4f - 0.2f * sinf(ang), -0.4f);
-			in.handPos[1] = glm::vec3(0.2f * cosf(ang), -0.4f + 0.2f * sinf(ang), -0.4f);
+			static float ang = 0.0f;
+			float target = st.touching ? std::max(-1.2f, std::min(1.2f, err * 0.006f)) : 0.0f;
+			ang += (target - ang) * 0.2f;
+			glm::mat4 tilt = glm::rotate(glm::mat4(1.0f), glm::radians(-48.0f), glm::vec3(1, 0, 0));
+			glm::vec3 C(0.0f, -0.47f, -0.44f);
+			for (int h = 0; h < 2; h++) {
+				float a = (h == 0 ? (float)M_PI : 0.0f) + ang;
+				in.handPos[h] = C + glm::vec3(tilt * glm::vec4(0.16f * cosf(a), 0.16f * sinf(a), 0.0f, 0.0f));
+				in.handValid[h] = true;
+				in.handRot[h] = glm::quat(1, 0, 0, 0);
+			}
+			in.lgrip = in.rgrip = (f > 72 * 2) ? 1.0f : 0.0f;
 			if (f == 72 * 20) shot("wheel_turn.png");
+			if (f == 72 * 1) { shot("wheel_free.png"); }
 		}
 		if (getenv("BRAKETEST")) {
 			in.lx = 0; if (st.touching) { if (err > 25) in.lx = -1.0f; else if (err < -25) in.lx = 1.0f; }

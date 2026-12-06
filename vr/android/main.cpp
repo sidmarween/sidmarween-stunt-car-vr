@@ -488,8 +488,9 @@ static VRInput ReadInput(App& a, XrTime t)
 			(loc.locationFlags & XR_SPACE_LOCATION_POSITION_VALID_BIT) &&
 			(loc.locationFlags & XR_SPACE_LOCATION_POSITION_TRACKED_BIT))
 		{
-			glm::vec4 p = a.recenter * glm::vec4(loc.pose.position.x, loc.pose.position.y, loc.pose.position.z, 1.0f);
-			in.handPos[h] = glm::vec3(p);
+			glm::mat4 pose = a.recenter * PoseToMat(loc.pose);
+			in.handPos[h] = glm::vec3(pose[3]);
+			in.handRot[h] = glm::quat_cast(glm::mat3(pose));
 			in.handValid[h] = true;
 		}
 	}

@@ -1303,7 +1303,7 @@ static void HandleTrackPreview( CDXUTTextHelper &txtHelper )
 
 	txtHelper.SetInsertionPos( static_cast<int>((2+(wideScreen?10:0)) * textScale), static_cast<int>(pd3dsdBackBuffer->Height-15*6*textScale) );
 	txtHelper.DrawTextLine( L"Controller during game :-" );
-	txtHelper.DrawTextLine( L"  Steer: turn both controllers like a wheel (or stick), Right trigger = Gas, Left trigger = Brake, (A) = Boost" );
+	txtHelper.DrawTextLine( L"  Steer: grab the wheel with the grip buttons and turn it (or stick), R-trigger = Gas, L-trigger = Brake, (A) = Boost" );
 	txtHelper.DrawTextLine( L"  (X) = Point car in opposite direction, Menu = Pause, (Y) = Recenter, Left stick click = wheel on/off" );
 	txtHelper.DrawTextLine( L"  (B) = Back to track menu,  Right stick click = 3D / classic cockpit, up/down = seat height" );
 #else
