@@ -21,7 +21,9 @@
 
 // Now, the XInput Library
 // NOTE: COMMENT THIS OUT IF YOU ARE NOT USING A COMPILER THAT SUPPORTS THIS METHOD OF LINKING LIBRARIES
+#ifndef linux
 #pragma comment(lib, "XInput.lib")
+#endif
 
 // XBOX Controller Class Definition
 class CXBOXController
