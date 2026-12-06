@@ -602,6 +602,17 @@ void VR_GameRenderEye( const glm::mat4 &viewFromTracking, const VRFov &fov )
 
 GLuint VR_DebugHudTexture() { return vrHud.color; }
 
+extern long player_current_piece, players_road_x_position, damaged, touching_road;
+extern long lapNumber[];
+struct VRDebugStatus { int mode; long piece, roadX, lap, damaged, holes, speed, touching; bool finished, won, paused; long yaw; };
+void VR_DebugStatus( VRDebugStatus *st )
+{
+	st->mode = GameMode; st->piece = player_current_piece; st->roadX = players_road_x_position;
+	st->lap = lapNumber[PLAYER]; st->damaged = damaged; st->holes = nholes; st->speed = CalculateDisplaySpeed();
+	st->touching = touching_road; st->finished = raceFinished; st->won = raceWon; st->paused = bPaused;
+	st->yaw = player1_y_angle;
+}
+
 void VR_DebugCamera( double *x, double *z, double *yaw )
 {
 	VRSnap s = VR_Interpolated();
