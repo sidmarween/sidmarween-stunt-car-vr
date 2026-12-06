@@ -10,6 +10,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #include <string.h>
+#include <stdlib.h>
 #include <stdio.h>
 #include <string>
 #include <vector>
@@ -671,9 +672,10 @@ void android_main(android_app* app)
 		if (a.instance) PollXrEvents(a);
 		if (a.quit)
 		{
+			// leave the loop and end the process (see below)
 			if (!a.finishing) ANativeActivity_finish(app->activity);
 			a.finishing = true;
-			continue;
+			break;
 		}
 		if (a.sessionRunning && a.gameReady) RenderFrame(a);
 	}
@@ -683,4 +685,11 @@ void android_main(android_app* app)
 	if (a.instance) xrDestroyInstance(a.instance);
 	a.egl.Shutdown();
 	app->activity->vm->DetachCurrentThread();
+
+	// The whole game keeps its state in static variables (and OpenAL/OpenXR are
+	// process wide). If Horizon OS keeps the process alive and starts
+	// android_main again, that stale state would make the next start hang on
+	// the loading screen. So always end the process: the next start is clean.
+	LOGI("exiting process");
+	exit(0);
 }
