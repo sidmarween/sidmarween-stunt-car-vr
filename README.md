@@ -1,91 +1,55 @@
-# stuntcarremake
+# Stunt Car Racer VR (Meta Quest)
 
-[![stuntcarremake Linux build status](https://travis-ci.org/ptitSeb/stuntcarremake.svg?branch=master)](https://travis-ci.org/ptitSeb/stuntcarremake "stuntcarremake Linux build status") [![stuntcarremake Windows build status](https://ci.appveyor.com/api/projects/status/3b9bd69a4vsy0eu6/branch/master?svg=true)](https://ci.appveyor.com/project/ptitSeb/stuntcarremake/branch/master "stuntcarremake Windows Build status")
+VR-Mod von **Stunt Car Racer** (Geoff Crammond, 1989) für die **Meta Quest 2 / 3 / 3S / Pro** – nativ als Quest-App (Android, OpenXR, OpenGL ES 3).
 
-This is a port to Linux & OpenPandora of Stunt Car Racer Remake, a windows remake of the old Stunt Car Racer from the AtariST/Amiga time.
+Grundlage ist der Open-Source-Nachbau [Stunt Car Remake](https://github.com/ptitSeb/stuntcarremake) (Linux-Port von ptitSeb, ursprünglich [stuntcarremake auf SourceForge](http://sourceforge.net/projects/stuntcarremake/)). Physik, Gegner, Strecken und Sounds kommen unverändert aus dem Remake, es wird keine Amiga-Diskette gebraucht.
 
-## Building
+## Was ist neu in VR
 
-The game is built with CMake. Select the target platform with the
-`STUNT_PLATFORM` cache variable: `LINUX` (default on desktop), `PANDORA`,
-`PYRA`, `ODROID`, `ODROIDN1` or `CHIP`.
+- **Fahrersitz in 3D:** Du sitzt im Auto und kannst dich frei umsehen, Strecke, Gegner, Himmel, Boden und die Berge am Horizont sind echte 3D-Objekte.
+- **Original-Cockpit** als Panel vor dir (exakt im Original-Blickwinkel), mit Tacho, Boost, Runden und Schäden.
+- **Flüssig statt ruckelig:** Das Original bewegt die Welt nur ~8× pro Sekunde. In VR werden Kamera und Gegner zwischen den Physik-Schritten interpoliert und laufen mit 72–120 Hz.
+- **Menü als Kino:** Das Original-Menü läuft auf einer großen virtuellen Leinwand, darunter dreht sich ein Miniaturmodell der gewählten Strecke.
+- **Vibration** bei Schäden.
 
-### Linux
+## Installation
 
-```sh
-cmake -S . -B build -DSTUNT_PLATFORM=LINUX -DSTUNT_SDL2=ON
-cmake --build build -j
-```
+1. Entwicklermodus der Quest aktivieren (Meta-Horizon-App → Gerät → Entwicklermodus).
+2. Unter [Releases](../../releases) die neueste `StuntCarVR.apk` herunterladen.
+3. Mit **SideQuest** installieren oder per `adb install -r StuntCarVR.apk`.
+4. In der Quest: Bibliothek → **Unbekannte Quellen** → *Stunt Car Racer VR*.
 
-Useful options:
+## Steuerung (Touch-Controller)
 
-- `STUNT_SDL2=ON` uses SDL2 instead of SDL 1.2 (default: SDL 1.2)
-- `STUNT_GLES=ON` uses OpenGL ES instead of desktop OpenGL
-- `STUNT_32BIT=ON` builds a 32-bit executable
-- `-DCMAKE_BUILD_TYPE=Debug|Release|Profile` selects the build configuration
-  (default: `Release`)
+| Wo | Taste | Funktion |
+|---|---|---|
+| Menü | Stick hoch/runter | Strecke wählen |
+| Menü | (A) | Strecke auswählen / Rennen starten |
+| Menü | (X) | Super League an/aus |
+| Vorschau | (B) / (X) | Zurück zum Menü / Landschaft wechseln |
+| Rennen | Stick links/rechts | Lenken |
+| Rennen | rechter Trigger | Gas |
+| Rennen | linker Trigger | Bremse |
+| Rennen | Grip oder (A) | Boost |
+| Rennen | (X) | Auto umdrehen |
+| Rennen | Menü-Taste (links) | Pause |
+| Rennen | (B) | Zurück zum Menü |
+| überall | (Y) | Blick zentrieren |
 
-### Windows (Visual Studio)
+Zu Rennbeginn wird die Sitzposition automatisch auf deinen Kopf zentriert. Am besten im Sitzen spielen.
 
-```sh
-cmake -S . -B build -G "Visual Studio 17 2022" -A Win32
-cmake --build build --config Release
-```
+## Aufbau
 
-Use `-A x64` for a 64-bit build. The Microsoft DirectX SDK (June 2010) is
-required. If CMake cannot find it, set `-DSTUNT_DXSDK_DIR=<sdk root>`. The
-generated Visual Studio solution provides `Debug`, `Release` and `Profile`
-configurations.
+- `vr/dx_vr.cpp` – Direct3D-9-Emulation auf OpenGL ES 3 mit Shadern (ersetzt `dx_linux.cpp`)
+- `vr/vr_game_hooks.inc` – VR-Szene: Fahrersitz-Kamera, Interpolation, 3D-Hintergrund, Cockpit-Panel, Menü-Kino
+- `vr/android/main.cpp` – OpenXR, EGL, Controller, Asset-Kopie
+- `vr/desktop/test_main.cpp` – Test ohne Brille: rendert VR-Ansichten headless als PNG
+- `android/` – Gradle-Projekt, `.github/workflows/build.yml` baut die APK und veröffentlicht sie als Release
 
-### Emscripten
+Desktop-Test lokal: `cmake -S vr -B build-test -G Ninja && cmake --build build-test && ./build-test/vr_test . /tmp/shots`
 
-```sh
-emcmake cmake -S . -B build-emscripten -DSTUNT_PLATFORM=EMSCRIPTEN
-cmake --build build-emscripten
-```
+## Rechtliches
 
-The web build is written to `docs/index.html`. gl4es is expected at `../gl4es`;
-override this with `-DSTUNT_GL4ES_DIR=<path>`.
+Privates Fan-Projekt. Stunt Car Racer © Geoff Crammond / MicroStyle. Das Remake hat keine ausdrückliche Lizenz; dieses Repository ist ein Fork davon und nur für den privaten Gebrauch gedacht.
 
-You can play the Emscripten version, built using
-[gl4es](https://github.com/ptitSeb/gl4es) here:
-[Web version](http://ptitseb.github.io/stuntcarremake/)
-
-Some code (the OpenAL part) come from Forsaken/ProjectX port by chino.
-
-## Dynamic Window Resizing
-
-Both the Windows and Linux/Emscripten builds support arbitrary window sizes:
-
-- **Resizable window** with automatic aspect ratio preservation (800:480 for widescreen, 4:3 for standard)
-- **Dynamic font scaling** - fonts and UI text scale based on window size
-- **Dynamic cockpit scaling** - cockpit overlay scales proportionally with window resolution
-- **Intelligent positioning** - UI elements maintain proper positioning at any resolution
-
-**Technical Details:**
-- Windows uses a Win32 `WM_SIZING` handler; Linux/Emscripten use SDL2 window resize events
-- Rendering uses the real DirectX backbuffer or OpenGL drawable dimensions
-- The initial window size follows the Windows build: roughly half the desktop size at 16:10
-- Base resolutions: 800x480 (widescreen) or 640x480 (standard)
-- All scaling factors calculated dynamically from current vs base resolution
-
-**Contributors:** Windows enhancements by omenoid <akaunist@gmail.com> (2025-11-30)
-
-## Controls
-
-Controls are:
-On Linux / Windows
- 4 Arrows for Turning / Accelerate / Brake
- Space for Boost
-
-On Pandora
- DPad Left/Right for turning
- (X) Accelerate
- (B) Brake
- (R) Boost
-
-[![Play on Youtube](https://img.youtube.com/vi/qKTFntQtG6E/0.jpg)](https://www.youtube.com/watch?v=qKTFntQtG6E)
-
-Here is a video on StuntCarRemake running on the OpenPandora
-
-Original project is here: http://sourceforge.net/projects/stuntcarremake/
+© marween

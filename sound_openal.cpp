@@ -1,7 +1,9 @@
 #ifdef linux
 
 #include "dx_linux.h"
-#ifdef USE_SDL2
+#ifdef VR_QUEST
+// no SDL
+#elif defined(USE_SDL2)
 #include <SDL2/SDL.h>
 #else
 #include <SDL/SDL.h>
@@ -393,7 +395,7 @@ sound_buffer_t * sound_load(void* data, int size, int bits, int sign, int channe
 		{
 			int i;
 			for(i = 0;i < (int) size/2;i++)
-				((u_int16_t*)wav_buffer)[i] ^= 0x8000; // converts U16 to S16
+				((uint16_t*)wav_buffer)[i] ^= 0x8000; // converts U16 to S16
 			printf("sound_buffer: converted u16 to s16\n");
 		}
 		if(channels == 1)

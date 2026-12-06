@@ -1072,7 +1072,13 @@ TRANSFORMEDVERTEX *pVertices;
 
 void DrawFilledRectangle( long x1, long y1, long x2, long y2, DWORD colour )
 {
-#ifdef linux
+#if defined(linux) && defined(VR_QUEST)
+	POINT pts[4] = {{x1, y1}, {x1, y2+1}, {x2+1, y2+1}, {x2+1, y1}};
+	DWORD saved = Fill_Colour;
+	Fill_Colour = colour;
+	DrawPolygon(pts, 4);
+	Fill_Colour = saved;
+#elif defined(linux)
 #ifdef HAVE_GLES
 	float vtx[4*2] = {
 		x1, y1,

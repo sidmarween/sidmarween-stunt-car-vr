@@ -6,7 +6,9 @@
 
 // We need the Windows Header and the XInput Header
 #ifdef linux
-#ifdef USE_SDL2
+#ifdef VR_QUEST
+// no SDL
+#elif defined(USE_SDL2)
 #include <SDL2/SDL.h>
 #else
 #include <SDL/SDL.h>

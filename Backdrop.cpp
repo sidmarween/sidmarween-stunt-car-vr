@@ -35,6 +35,14 @@ extern FILE *out;
 /*	=========== */
 static long current_scenery_type = MAX_SCENERY_TYPE;
 
+#ifdef VR_QUEST
+// VR: instead of projecting the scenery to the screen, hand the raw polygons
+// (in scenery units, see SCENERY_X_Y_SCALE_FACTOR) to a callback so they can be
+// placed in 3D around the viewer.
+typedef void (*VRSceneryEmitFn)(long position, long colour, long sides, const long *xs, const long *ys);
+static VRSceneryEmitFn vrSceneryEmit = NULL;
+#endif
+
 /*	===================== */
 /*	Function declarations */
 /*	===================== */
@@ -74,6 +82,15 @@ void DrawBackdrop( long viewpoint_y,
 				viewpoint_y_angle,
 				viewpoint_z_angle);
 	}
+
+#ifdef VR_QUEST
+void VR_EmitScenery( VRSceneryEmitFn fn )
+	{
+	vrSceneryEmit = fn;
+	DrawScenery(0, 0, 0, 0);
+	vrSceneryEmit = NULL;
+	}
+#endif
 
 /*	======================================================================================= */
 /*	Function:		NextSceneryType															*/
@@ -818,6 +835,26 @@ static void DrawScenery( long viewpoint_y,
 
 		// calculate y angle for this scenery object
 		position = scenery_positions[m] * 256;
+#ifdef VR_QUEST
+		if (vrSceneryEmit)
+			{
+			long xs[MAX_POLY_SIDES], ys[MAX_POLY_SIDES];
+			polygons = scenery->polygons;
+			for (i = 0; i < scenery->numPolygons; i++)
+				{
+				colour = (BYTE)*polygons++;
+				sides = *polygons++;
+				for (j = 0; j < sides; j++)
+					{
+					offset = *polygons++;
+					xs[j] = scenery_coords[offset].x;
+					ys[j] = scenery_coords[offset].y;
+					}
+				vrSceneryEmit(position, colour, sides, xs, ys);
+				}
+			continue;
+			}
+#endif
 		y_angle = viewpoint_y_angle + position;
 
 		y_angle &= (MAX_ANGLE - 1);

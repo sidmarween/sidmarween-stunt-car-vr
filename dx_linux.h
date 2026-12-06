@@ -1,6 +1,8 @@
 #ifndef _DX_LINUX_H_
 #define _DX_LINUX_H_
-#ifdef HAVE_GLES
+#ifdef VR_QUEST
+#include "vr/vr_platform.h"
+#elif defined(HAVE_GLES)
 #include <GLES/gl.h>
 #else
 #include <GL/gl.h>
@@ -11,7 +13,9 @@
 #include <stdio.h>
 #include <time.h>
 #include <string.h>
-#ifdef USE_SDL2
+#ifdef VR_QUEST
+// SDL replaced by vr/vr_platform.h
+#elif defined(USE_SDL2)
 #include <SDL2/SDL.h>
 #include <SDL2/SDL_ttf.h>
 #else
@@ -798,6 +802,10 @@ public:
   HRESULT Unlock();
 
   UTBuffer buffer;
+#ifdef VR_QUEST
+  GLuint vbo;
+  bool dirty;
+#endif
 };
 
 class IDirect3DDevice9
@@ -821,6 +829,10 @@ public:
 	// not DX9 function, but easier here
   void ActivateWorldMatrix();
   void DeactivateWorldMatrix();
+#ifdef VR_QUEST
+  bool zenable, alphatest;
+  int cullmode;
+#endif
 private:
 	UINT colorop[8];
 	UINT alphaop[8];

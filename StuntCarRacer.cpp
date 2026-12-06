@@ -24,7 +24,7 @@
 
 #ifdef linux
 #include <unistd.h>
-#define STRING "%S"
+#define STRING "%ls"
 #else
 #define STRING L"%s"
 #endif
@@ -72,6 +72,13 @@ int g_screenWidth = BASE_WIDTH_WIDESCREEN;
 int g_screenHeight = BASE_HEIGHT;
 
 static long frameGap = DEFAULT_FRAME_GAP;
+#ifdef VR_QUEST
+static void VR_OnSimFrame( void );
+static bool g_vrHudOnly = false;	// true: OnFrameRender only draws the 2D layer (cockpit, text)
+#define VR_SKIP_3D g_vrHudOnly
+#else
+#define VR_SKIP_3D false
+#endif
 static bool bFrameMoved = FALSE;
 
 bool bShowStats = FALSE;
@@ -1182,6 +1189,9 @@ static float lastFrame = 0.0f;
 
 	if (!bPaused)
 		bFrameMoved = TRUE;
+#ifdef VR_QUEST
+	VR_OnSimFrame();
+#endif
 }
 
 
@@ -1210,15 +1220,24 @@ static void HandleTrackMenu( CDXUTTextHelper &txtHelper )
 
 	for (i = 0, firstMenuOption = FIRSTMENU; i < NUM_TRACKS; i++)
 		{
+#ifdef VR_QUEST
+		txtHelper.DrawFormattedTextLine( L"%ls %d -  " STRING, (i == TrackID) ? L">>" : L"   ", (i+1), GetTrackName(i) );
+#else
 		txtHelper.DrawFormattedTextLine( L"'%d' -  " STRING, (i+1), GetTrackName(i) );
+#endif
 		}
 	lastMenuOption = i + FIRSTMENU - 1;
 
 	// output instructions
 	const D3DSURFACE_DESC *pd3dsdBackBuffer = DXUTGetBackBufferSurfaceDesc();
 	txtHelper.SetInsertionPos( static_cast<int>((2+(wideScreen?10:0)) * textScale), static_cast<int>(pd3dsdBackBuffer->Height-15*8*textScale) );
+#ifdef VR_QUEST
+	txtHelper.DrawFormattedTextLine( L"Current track - " STRING L".  Stick up/down = choose, (A) = select", (TrackID == NO_TRACK ? L"None" : GetTrackName(TrackID)));
+	txtHelper.DrawFormattedTextLine( L"(X) = Super League On/Off  (now: %ls)", bSuperLeague ? L"ON" : L"OFF");
+#else
 	txtHelper.DrawFormattedTextLine( L"Current track - " STRING L".  Press 'S' to select, Escape to quit", (TrackID == NO_TRACK ? L"None" : GetTrackName(TrackID)));
 	txtHelper.DrawTextLine( L"'L' to switch Super League On/Off");
+#endif
 
 	if (((keyPress >= firstMenuOption) && (keyPress <= lastMenuOption)) || (keyPress == LEAGUEMENU))
 		{
@@ -1276,6 +1295,17 @@ static void HandleTrackPreview( CDXUTTextHelper &txtHelper )
 	const D3DSURFACE_DESC *pd3dsdBackBuffer = DXUTGetBackBufferSurfaceDesc();
 	float textScale = GetTextScale();
 	txtHelper.SetInsertionPos( static_cast<int>((2+(wideScreen?10:0)) * textScale), static_cast<int>(pd3dsdBackBuffer->Height-15*9*textScale) );
+#ifdef VR_QUEST
+	txtHelper.DrawFormattedTextLine( L"Selected track - " STRING L".  Press (A) to start game", (TrackID == NO_TRACK ? L"None" : GetTrackName(TrackID)));
+	txtHelper.DrawTextLine( L"(B) for track menu,  (X) = change scenery,  (Y) = recenter view" );
+	txtHelper.DrawTextLine( L"" );
+
+	txtHelper.SetInsertionPos( static_cast<int>((2+(wideScreen?10:0)) * textScale), static_cast<int>(pd3dsdBackBuffer->Height-15*6*textScale) );
+	txtHelper.DrawTextLine( L"Controller during game :-" );
+	txtHelper.DrawTextLine( L"  Stick = Steer, Right trigger = Accelerate, Left trigger = Brake, Grip/(A) = Boost" );
+	txtHelper.DrawTextLine( L"  (X) = Point car in opposite direction, Menu button = Pause, (Y) = Recenter view" );
+	txtHelper.DrawTextLine( L"  (B) = Back to track menu" );
+#else
 	txtHelper.DrawFormattedTextLine( L"Selected track - " STRING L".  Press 'S' to start game", (TrackID == NO_TRACK ? L"None" : GetTrackName(TrackID)));
 	txtHelper.DrawTextLine( L"'M' for track menu, Escape to quit");
 	txtHelper.DrawTextLine( L"(Press F4 to change scenery, F9 / F10 to adjust frame rate)" );
@@ -1289,6 +1319,7 @@ static void HandleTrackPreview( CDXUTTextHelper &txtHelper )
 	#endif
 	txtHelper.DrawTextLine( L"  R = Point car in opposite direction, P = Pause, O = Unpause" );
 	txtHelper.DrawTextLine( L"  M = Back to track menu, Escape = Quit" );
+#endif
 
 	if (keyPress == STARTMENU)
 		{
@@ -1454,7 +1485,11 @@ void RenderText( double fTime )
 					txtHelperLarge.SetInsertionPos( static_cast<int>((250+(wideScreen?80:0)) * textScale), static_cast<int>(pd3dsdBackBuffer->Height-25*13*textScale) );
 					txtHelperLarge.DrawTextLine( L"GAME OVER" );
 					txtHelperLarge.SetInsertionPos( static_cast<int>((132+(wideScreen?80:0)) * textScale), static_cast<int>(pd3dsdBackBuffer->Height-25*11*textScale) );
+#ifdef VR_QUEST
+					txtHelperLarge.DrawTextLine( L"Press (B) for track menu" );
+#else
 					txtHelperLarge.DrawTextLine( L"Press 'M' for track menu" );
+#endif
 #else
 					txtHelperLarge.SetInsertionPos( static_cast<int>((124+(wideScreen?80:0)) * textScale), static_cast<int>(pd3dsdBackBuffer->Height-25*12*textScale) );
 					txtHelperLarge.DrawTextLine( L"GAME OVER: Press 'M' for track menu" );
@@ -1599,6 +1634,8 @@ HRESULT hr;
 		pd3dDevice->SetRenderState( D3DRS_ZENABLE, FALSE );
 		pd3dDevice->SetRenderState( D3DRS_CULLMODE, D3DCULL_NONE );
 
+		if (!VR_SKIP_3D)
+		{
 		// Draw Backdrop
 		DrawBackdrop(viewpoint1_y, viewpoint1_x_angle, viewpoint1_y_angle, viewpoint1_z_angle);
 
@@ -1607,6 +1644,7 @@ HRESULT hr;
 		// Draw Track
 		pd3dDevice->SetTransform( D3DTS_WORLD, &matWorldTrack );
 		DrawTrack(pd3dDevice);
+		}
 
 		switch (GameMode)
 			{
@@ -1614,16 +1652,22 @@ HRESULT hr;
 				break;
 
 			case TRACK_PREVIEW:
+				if (!VR_SKIP_3D)
+				{
 				// Draw Opponent's Car
 				pd3dDevice->SetTransform( D3DTS_WORLD, &matWorldOpponentsCar );
 				DrawCar(pd3dDevice);
+				}
 				break;
 
 			case GAME_IN_PROGRESS:
 			case GAME_OVER:
+				if (!VR_SKIP_3D)
+				{
 				// Draw Opponent's Car
 				pd3dDevice->SetTransform( D3DTS_WORLD, &matWorldOpponentsCar );
 				DrawCar(pd3dDevice);
+				}
 
 				if (bOutsideView)
 				{
@@ -1950,7 +1994,7 @@ INT WINAPI WinMain( HINSTANCE, HINSTANCE, LPSTR, int )
     return DXUTGetExitCode();
 }
 
-#else
+#elif !defined(VR_QUEST)
 
 static void OnWindowResized( int width, int height );
 #ifdef USE_SDL2
@@ -2610,4 +2654,9 @@ int main(int argc, const char** argv)
 	
 	exit(0);
 }
+#endif
+
+#ifdef VR_QUEST
+// Meta Quest VR integration (needs access to the static game state above)
+#include "vr/vr_game_hooks.inc"
 #endif
