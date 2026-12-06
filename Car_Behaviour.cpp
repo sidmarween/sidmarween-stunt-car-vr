@@ -832,6 +832,39 @@ static void CarControl (DWORD input)
 	else
 		boost_flag = TRUE;
 
+#ifdef VR_QUEST
+	// VR: analog triggers, no "keeps accelerating when released" latch
+	extern bool vrAnalogPedals;
+	extern float vrThrottle, vrBrake;
+	if (vrAnalogPedals)
+		{
+		if ((player_z_speed < 120*256) && (! on_chains) && (NOT_WRECKED))
+			{
+			if (vrThrottle > 0.05f)
+				{
+				float t = vrThrottle > 1.0f ? 1.0f : vrThrottle;
+				engine_z_acceleration = (long)(engine_power * (0.3f + 0.95f * t));
+				accelerating = TRUE;
+				}
+			else if (vrBrake > 0.05f)
+				{
+				float b = vrBrake > 1.0f ? 1.0f : vrBrake;
+				// strong brake while rolling forward, gentle reverse when stopped
+				engine_z_acceleration = (player_z_speed > 2*256) ? -(long)(520 * b) : -(long)(240 * b);
+				accelerating = FALSE;
+				}
+			else
+				{
+				engine_z_acceleration = 0;
+				accelerating = FALSE;
+				}
+			}
+		else
+			engine_z_acceleration = 0;
+		BoostPower(boost_flag, vrThrottle > 0.05f, vrBrake > 0.05f);
+		return;
+		}
+#endif
 	if ((player_z_speed < 120*256) && (! on_chains) && (NOT_WRECKED))
 		{
 		if (accelerate)
@@ -3651,6 +3684,17 @@ static void PositionCarAbovePiece (long piece)
 /*																							*/
 /*	Description:	Calculate speed value for display, using player_z_speed					*/
 /*	======================================================================================= */
+
+#ifdef VR_QUEST
+// VR speedometer: same scale as the original speed bar (mph) but without hiding low speeds
+long VR_DisplaySpeedUnclipped (void)
+	{
+	long speed = player_z_speed;
+	if (speed < 0) speed = -speed;
+	speed = ((speed * 183) >> 15);
+	return (speed*200)>>7;
+	}
+#endif
 
 long CalculateDisplaySpeed (void)
 	{

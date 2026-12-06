@@ -13,6 +13,7 @@ struct VRInput {
 	float lgrip = 0, rgrip = 0;
 	bool a = false, b = false, x = false, y = false;
 	bool menu = false;
+	bool lthumb = false, rthumb = false;   // thumbstick clicks
 };
 
 struct VRHaptics {

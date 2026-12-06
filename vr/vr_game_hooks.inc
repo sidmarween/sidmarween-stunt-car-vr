@@ -62,13 +62,28 @@ static bool vrCockpitDirty = false;
 #define VR_COCKPIT_MAX	2.6f
 #define VR_SETTINGS_FILE	"vr_settings.txt"
 
+// driving with the triggers (read by Car_Behaviour.cpp)
+bool vrAnalogPedals = true;
+float vrThrottle = 0.0f, vrBrake = 0.0f;
+
+static int vrCockpitMode = 0;			// 0 = 3D cockpit, 1 = original 2D cockpit panel
+#define VR_SEAT_MIN	(-0.25f)
+#define VR_SEAT_MAX	(0.25f)
+#include "vr/vr_cockpit3d.inc"
+
 static void VR_LoadSettings( void )
 {
 	FILE *f = fopen(VR_SETTINGS_FILE, "r");
 	if (!f) return;
-	float v;
-	if (fscanf(f, "cockpit_scale=%f", &v) == 1 && v >= VR_COCKPIT_MIN && v <= VR_COCKPIT_MAX)
-		vrCockpitScale = v;
+	char line[128];
+	while (fgets(line, sizeof(line), f))
+	{
+		float v;
+		int i;
+		if (sscanf(line, "cockpit_scale=%f", &v) == 1 && v >= VR_COCKPIT_MIN && v <= VR_COCKPIT_MAX) vrCockpitScale = v;
+		if (sscanf(line, "cockpit_mode=%d", &i) == 1 && (i == 0 || i == 1)) vrCockpitMode = i;
+		if (sscanf(line, "seat_height=%f", &v) == 1 && v >= VR_SEAT_MIN && v <= VR_SEAT_MAX) vrSeatHeight = v;
+	}
 	fclose(f);
 }
 
@@ -76,9 +91,11 @@ static void VR_SaveSettings( void )
 {
 	FILE *f = fopen(VR_SETTINGS_FILE, "w");
 	if (!f) return;
-	fprintf(f, "cockpit_scale=%.2f\n", vrCockpitScale);
+	fprintf(f, "cockpit_scale=%.2f\ncockpit_mode=%d\nseat_height=%.3f\n", vrCockpitScale, vrCockpitMode, vrSeatHeight);
 	fclose(f);
 }
+
+void VR_DebugSetCockpitMode( int m ) { vrCockpitMode = m; }
 
 void VR_DebugSetCockpitScale( float s ) { vrCockpitScale = s; }
 
@@ -377,12 +394,28 @@ static void VR_HandleInput( const VRInput &in )
 		if (VR_Pressed(in.b, old.b)) VR_GoToTrackMenu();
 		if (VR_Pressed(in.x, old.x)) keyPress = 'R';
 		if (VR_Pressed(in.menu, old.menu)) bPaused = !bPaused;
-		// right stick up/down: cockpit size
+		// right stick click: 3D cockpit <-> original cockpit
+		if (VR_Pressed(in.rthumb, old.rthumb))
+		{
+			vrCockpitMode = 1 - vrCockpitMode;
+			VR_SaveSettings();
+		}
+		// right stick up/down: seat height (3D) or cockpit size (original)
 		if (fabsf(in.ry) > 0.5f && fabsf(in.ry) > fabsf(in.rx))
 		{
-			vrCockpitScale += (in.ry > 0 ? 1.0f : -1.0f) * 0.012f;
-			if (vrCockpitScale < VR_COCKPIT_MIN) vrCockpitScale = VR_COCKPIT_MIN;
-			if (vrCockpitScale > VR_COCKPIT_MAX) vrCockpitScale = VR_COCKPIT_MAX;
+			float dir = in.ry > 0 ? 1.0f : -1.0f;
+			if (vrCockpitMode == 0)
+			{
+				vrSeatHeight += dir * 0.003f;
+				if (vrSeatHeight < VR_SEAT_MIN) vrSeatHeight = VR_SEAT_MIN;
+				if (vrSeatHeight > VR_SEAT_MAX) vrSeatHeight = VR_SEAT_MAX;
+			}
+			else
+			{
+				vrCockpitScale += dir * 0.012f;
+				if (vrCockpitScale < VR_COCKPIT_MIN) vrCockpitScale = VR_COCKPIT_MIN;
+				if (vrCockpitScale > VR_COCKPIT_MAX) vrCockpitScale = VR_COCKPIT_MAX;
+			}
 			vrCockpitDirty = true;
 		}
 		else if (vrCockpitDirty)
@@ -397,13 +430,16 @@ static void VR_HandleInput( const VRInput &in )
 	if (GameMode == GAME_IN_PROGRESS)
 	{
 		float steer = fabsf(in.lx) > fabsf(in.rx) ? in.lx : in.rx;
-		if (steer < -0.45f) input |= KEY_P1_LEFT;
-		if (steer > 0.45f) input |= KEY_P1_RIGHT;
+		if (steer < -0.35f) input |= KEY_P1_LEFT;
+		if (steer > 0.35f) input |= KEY_P1_RIGHT;
 		if (in.rtrigger > 0.25f) input |= KEY_P1_ACCEL;
 		if (in.ltrigger > 0.25f) input |= KEY_P1_BRAKE;
 		if (in.lgrip > 0.5f || in.rgrip > 0.5f || in.a) input |= KEY_P1_BOOST;
 	}
 	lastInput = input;
+	bool driving = (GameMode == GAME_IN_PROGRESS) && !bPaused;
+	vrThrottle = driving ? in.rtrigger : 0.0f;
+	vrBrake = driving ? in.ltrigger : 0.0f;
 	vrLastIn = in;
 }
 
@@ -428,9 +464,13 @@ static void VR_SimStep( void )
 	else glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
 	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 	g_vrHudOnly = race && !vrDebugFlat;
+	g_vrHide2DCockpit = race && !vrDebugFlat && (vrCockpitMode == 0);
 	OnFrameRender( dev, vrSimTime, static_cast<float>(VR_TICK), NULL );
 	g_vrHudOnly = false;
+	g_vrHide2DCockpit = false;
 	glBindFramebuffer(GL_FRAMEBUFFER, 0);
+	if (race && vrCockpitMode == 0)
+		VR_RenderDashboard();
 
 	// sit the player into the driver's seat when a race starts
 	if (GameMode == GAME_IN_PROGRESS && lastMode != GAME_IN_PROGRESS)
@@ -455,6 +495,15 @@ bool VR_GameUpdate( double dt, const VRInput &in, VRHaptics *haptics )
 	if (vrAcc > VR_TICK) vrAcc = VR_TICK;
 
 	vrSpin += static_cast<float>(dt) * 0.12f;
+
+	// steering wheel follows the stick, tyres spin with the speed
+	{
+		float steer = fabsf(in.lx) > fabsf(in.rx) ? in.lx : in.rx;
+		float target = (VR_IsRace() && GameMode == GAME_IN_PROGRESS) ? -steer * 1.4f : 0.0f;
+		vrSteerAngle += (target - vrSteerAngle) * std::min(1.0f, static_cast<float>(dt) * 10.0f);
+		float ms = VR_SpeedKmh() / 3.6f;
+		vrWheelSpin = fmodf(vrWheelSpin - ms * static_cast<float>(dt) / 0.36f, 2.0f * (float)PI);
+	}
 
 	// haptic feedback on damage
 	if (haptics)
@@ -504,13 +553,15 @@ static void VR_Quad( float *c, glm::vec3 centre, float halfW, float halfH )
 	memcpy(c, q, sizeof(q));
 }
 
-static void VR_RenderRace( const glm::mat4 &view, const VRFov &fov )
+static void VR_RenderRace( const glm::mat4 &viewIn, const VRFov &fov )
 {
 	IDirect3DDevice9 *dev = DXUTGetD3DDevice();
 	VRSnap s = VR_Interpolated();
 
 	D3DXMATRIX gameView = VR_GameView(s);
 	glm::mat4 trackingFromWorld = glm::scale(glm::mat4(1.0f), glm::vec3(VR_WORLD_SCALE)) * VR_Mirror() * gameView;
+	// seat height: raise/lower the eye inside the car
+	glm::mat4 view = viewIn * glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, -vrSeatHeight, 0.0f));
 	glm::vec3 camWorld = glm::vec3(glm::inverse(gameView) * glm::vec4(0, 0, 0, 1));
 
 	DWORD sky = SCRGB(VR_SKY_COLOUR);
@@ -538,6 +589,23 @@ static void VR_RenderRace( const glm::mat4 &view, const VRFov &fov )
 		DrawCar(dev);
 	}
 	vrr::SetViewOverride(NULL);
+
+	if (vrCockpitMode == 0)
+	{
+		// 3D cockpit, then the race messages (opponent name, race won/lost) floating ahead
+		VR_DrawCockpit3D(proj * view);
+		float d = 2.4f;
+		float hh = d * tanf(static_cast<float>(D3DX_PI) / 8.0f);
+		float c[12];
+		VR_Quad(c, glm::vec3(0.0f, 0.0f, -d), hh * VR_HUD_W / VR_HUD_H, hh);
+		glDisable(GL_DEPTH_TEST);
+		glEnable(GL_BLEND);
+		glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+		vrr::DrawTexturedQuad(vrHud.color, c, 0.0f, 1.0f, 1.0f, 0.0f, proj * viewIn, 1.0f);
+		glDisable(GL_BLEND);
+		glEnable(GL_DEPTH_TEST);
+		return;
+	}
 
 	// cockpit panel, fixed to the car, covering the original 45 degree field of view
 	float halfH = VR_COCKPIT_DIST * tanf(static_cast<float>(D3DX_PI) / 8.0f) * vrCockpitScale;
@@ -647,7 +715,7 @@ struct VRDebugStatus { int mode; long piece, roadX, lap, damaged, holes, speed, 
 void VR_DebugStatus( VRDebugStatus *st )
 {
 	st->mode = GameMode; st->piece = player_current_piece; st->roadX = players_road_x_position;
-	st->lap = lapNumber[PLAYER]; st->damaged = damaged; st->holes = nholes; st->speed = CalculateDisplaySpeed();
+	st->lap = lapNumber[PLAYER]; st->damaged = damaged; st->holes = nholes; st->speed = VR_DisplaySpeedUnclipped();
 	st->touching = touching_road; st->finished = raceFinished; st->won = raceWon; st->paused = bPaused;
 	st->yaw = player1_y_angle;
 }

@@ -7,7 +7,9 @@ Grundlage ist der Open-Source-Nachbau [Stunt Car Remake](https://github.com/ptit
 ## Was ist neu in VR
 
 - **Fahrersitz in 3D:** Du sitzt im Auto und kannst dich frei umsehen, Strecke, Gegner, Himmel, Boden und die Berge am Horizont sind echte 3D-Objekte.
-- **Original-Cockpit** als Panel vor dir (exakt im Original-Blickwinkel), mit Tacho, Boost, Runden und Schäden.
+- **3D-Cockpit:** Überrollbügel, Armaturenbrett, Lenkrad, das sich mit dem Stick dreht, die verchromten V8-Ansaugrohre auf der Motorhaube und federnde, drehende Vorderräder. Auf dem Armaturenbrett ein Display mit **Geschwindigkeit in km/h**, Runde, Boost, Abstand zum Gegner und Schaden.
+- **Analoge Pedale:** Der rechte Trigger gibt je nach Druck mehr oder weniger Gas, beim Loslassen rollt das Auto aus. Der linke Trigger bremst kräftig (und setzt im Stand langsam zurück).
+- Das **Original-2D-Cockpit** gibt es weiterhin (Klick auf den rechten Stick).
 - **Flüssig statt ruckelig:** Das Original bewegt die Welt nur ~8× pro Sekunde. In VR werden Kamera und Gegner zwischen den Physik-Schritten interpoliert und laufen mit 72–120 Hz.
 - **Menü als Kino:** Das Original-Menü läuft auf einer großen virtuellen Leinwand, darunter dreht sich ein Miniaturmodell der gewählten Strecke.
 - **Vibration** bei Schäden.
@@ -28,13 +30,14 @@ Grundlage ist der Open-Source-Nachbau [Stunt Car Remake](https://github.com/ptit
 | Menü | (X) | Super League an/aus |
 | Vorschau | (B) / (X) | Zurück zum Menü / Landschaft wechseln |
 | Rennen | Stick links/rechts | Lenken |
-| Rennen | rechter Trigger | Gas |
-| Rennen | linker Trigger | Bremse |
+| Rennen | rechter Trigger | Gas (analog) |
+| Rennen | linker Trigger | Bremse (analog), im Stand rückwärts |
 | Rennen | Grip oder (A) | Boost |
 | Rennen | (X) | Auto umdrehen |
 | Rennen | Menü-Taste (links) | Pause |
 | Rennen | (B) | Zurück zum Menü |
-| Rennen | rechter Stick hoch/runter | Cockpit größer/kleiner (wird gespeichert) |
+| Rennen | rechten Stick klicken | 3D-Cockpit ↔ Original-Cockpit |
+| Rennen | rechter Stick hoch/runter | Sitzhöhe (3D) bzw. Cockpit-Größe (Original), wird gespeichert |
 | überall | (Y) | Blick zentrieren |
 
 Zu Rennbeginn wird die Sitzposition automatisch auf deinen Kopf zentriert. Am besten im Sitzen spielen.

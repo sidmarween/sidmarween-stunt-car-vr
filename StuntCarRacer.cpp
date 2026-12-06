@@ -75,6 +75,7 @@ static long frameGap = DEFAULT_FRAME_GAP;
 #ifdef VR_QUEST
 static void VR_OnSimFrame( void );
 static bool g_vrHudOnly = false;	// true: OnFrameRender only draws the 2D layer (cockpit, text)
+static bool g_vrHide2DCockpit = false;	// true: 3D cockpit in use, skip the 2D cockpit bitmap and its texts
 #define VR_SKIP_3D g_vrHudOnly
 #else
 #define VR_SKIP_3D false
@@ -1302,9 +1303,9 @@ static void HandleTrackPreview( CDXUTTextHelper &txtHelper )
 
 	txtHelper.SetInsertionPos( static_cast<int>((2+(wideScreen?10:0)) * textScale), static_cast<int>(pd3dsdBackBuffer->Height-15*6*textScale) );
 	txtHelper.DrawTextLine( L"Controller during game :-" );
-	txtHelper.DrawTextLine( L"  Stick = Steer, Right trigger = Accelerate, Left trigger = Brake, Grip/(A) = Boost" );
+	txtHelper.DrawTextLine( L"  Stick = Steer, Right trigger = Gas (analog), Left trigger = Brake (analog), Grip/(A) = Boost" );
 	txtHelper.DrawTextLine( L"  (X) = Point car in opposite direction, Menu button = Pause, (Y) = Recenter view" );
-	txtHelper.DrawTextLine( L"  (B) = Back to track menu,  Right stick up/down = cockpit size" );
+	txtHelper.DrawTextLine( L"  (B) = Back to track menu,  Right stick click = 3D / classic cockpit, up/down = seat height" );
 #else
 	txtHelper.DrawFormattedTextLine( L"Selected track - " STRING L".  Press 'S' to start game", (TrackID == NO_TRACK ? L"None" : GetTrackName(TrackID)));
 	txtHelper.DrawTextLine( L"'M' for track menu, Escape to quit");
@@ -1441,10 +1442,17 @@ void RenderText( double fTime )
 		float scaleY = static_cast<float>(pd3dsdBackBuffer->Height) / base_height;
 		
 		// Boost text - positioned in top dashboard box
+#ifdef VR_QUEST
+		if (!g_vrHide2DCockpit)
+		{
+#endif
 		txtHelper.SetInsertionPos( static_cast<int>((88+(wideScreen?80:0)) * textScale), static_cast<int>((BASE_HEIGHT - 48.0f) * scaleY) );
 		txtHelper.DrawFormattedTextLine( L"L" STRING L"       B%02d", lapText, boostReserve );			// Distance text - positioned in bottom dashboard box
 			txtHelper.SetInsertionPos( static_cast<int>((84+(wideScreen?80:0)) * textScale), static_cast<int>((BASE_HEIGHT - 25.0f) * scaleY) );
 			txtHelper.DrawFormattedTextLine( L"        %+05d", CalculateOpponentsDistance() );
+#ifdef VR_QUEST
+		}
+#endif
 
 			txtHelper.End();
 
@@ -1678,6 +1686,9 @@ HRESULT hr;
 				else
 				{
 				// draw cockpit...
+#ifdef VR_QUEST
+				if (!g_vrHide2DCockpit)
+#endif
 				DrawCockpit(pd3dDevice);
 				}
 				break;

@@ -83,6 +83,13 @@ int main(int argc, char** argv)
 			if (err > 25) in.lx = -1.0f;
 			else if (err < -25) in.lx = 1.0f;
 		}
+		if (getenv("BRAKETEST")) {
+			in.lx = 0; if (st.touching) { if (err > 25) in.lx = -1.0f; else if (err < -25) in.lx = 1.0f; }
+			float t = f / 72.0f;
+			in.rtrigger = (t > 4 && t < 12) ? 1.0f : 0.0f;
+			in.ltrigger = (t >= 12 && t < 15) ? 1.0f : 0.0f;
+			if (f % 18 == 0) printf("bt t=%.2f speed=%ld kmh=%ld\n", t, st.speed, (st.speed * 1609 + 500) / 1000);
+		}
 		step(in);
 		if (st.roadX < minX) minX = st.roadX;
 		if (st.roadX > maxX) maxX = st.roadX;

@@ -201,6 +201,7 @@ struct App
 	XrAction stickAction = XR_NULL_HANDLE, triggerAction = XR_NULL_HANDLE, gripAction = XR_NULL_HANDLE;
 	XrAction aAction = XR_NULL_HANDLE, bAction = XR_NULL_HANDLE, xAction = XR_NULL_HANDLE, yAction = XR_NULL_HANDLE;
 	XrAction menuAction = XR_NULL_HANDLE, hapticAction = XR_NULL_HANDLE;
+	XrAction lthumbAction = XR_NULL_HANDLE, rthumbAction = XR_NULL_HANDLE;
 	XrPath handPaths[2] = {XR_NULL_PATH, XR_NULL_PATH};
 
 	glm::mat4 recenter = glm::mat4(1.0f);   // maps LOCAL space into the "driver seat" space
@@ -366,6 +367,8 @@ static bool InitXr(App& a)
 	a.xAction = MakeAction(a, XR_ACTION_TYPE_BOOLEAN_INPUT, "button_x", "X", false);
 	a.yAction = MakeAction(a, XR_ACTION_TYPE_BOOLEAN_INPUT, "button_y", "Y", false);
 	a.menuAction = MakeAction(a, XR_ACTION_TYPE_BOOLEAN_INPUT, "menu", "Menu", false);
+	a.lthumbAction = MakeAction(a, XR_ACTION_TYPE_BOOLEAN_INPUT, "lthumb_click", "Left stick click", false);
+	a.rthumbAction = MakeAction(a, XR_ACTION_TYPE_BOOLEAN_INPUT, "rthumb_click", "Right stick click", false);
 	a.hapticAction = MakeAction(a, XR_ACTION_TYPE_VIBRATION_OUTPUT, "haptic", "Vibration", true);
 
 	XrActionSuggestedBinding b[] = {
@@ -380,6 +383,8 @@ static bool InitXr(App& a)
 		{a.xAction, Path(a, "/user/hand/left/input/x/click")},
 		{a.yAction, Path(a, "/user/hand/left/input/y/click")},
 		{a.menuAction, Path(a, "/user/hand/left/input/menu/click")},
+		{a.lthumbAction, Path(a, "/user/hand/left/input/thumbstick/click")},
+		{a.rthumbAction, Path(a, "/user/hand/right/input/thumbstick/click")},
 		{a.hapticAction, Path(a, "/user/hand/left/output/haptic")},
 		{a.hapticAction, Path(a, "/user/hand/right/output/haptic")},
 	};
@@ -458,6 +463,8 @@ static VRInput ReadInput(App& a)
 	in.x = GetBool(a, a.xAction);
 	in.y = GetBool(a, a.yAction);
 	in.menu = GetBool(a, a.menuAction);
+	in.lthumb = GetBool(a, a.lthumbAction);
+	in.rthumb = GetBool(a, a.rthumbAction);
 	return in;
 }
 
