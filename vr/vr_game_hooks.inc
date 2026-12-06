@@ -74,7 +74,7 @@ static bool vrHandsOnWheel = false;		// at least one hand holds the wheel this f
 static const glm::vec3 VR_WHEEL_CENTRE(0.0f, -0.47f, -0.44f);
 #define VR_WHEEL_TILT_DEG	(-48.0f)
 #define VR_WHEEL_RADIUS		0.16f
-#define VR_WHEEL_GRAB_DIST	0.13f		// how close a hand must be to the rim to grab it
+#define VR_WHEEL_GRAB_DIST	0.2f		// how close a hand must be to the rim to grab it
 #define VR_WHEEL_MAX_ANGLE	2.1f		// ~120 degrees lock to lock each way
 
 struct VRHandState
@@ -162,8 +162,8 @@ static void VR_UpdateWheel( const VRInput &in, float dt )
 static float vrSteerAmount = 0.0f;		// -1 (full left) .. +1 (full right)
 static float vrSteerPwm = 0.0f;			// the physics only knows left/right: pulse it for partial steering
 static int vrSteerDecision = 0;
-#define VR_WHEEL_FULL_LOCK	(55.0f * (float)PI / 180.0f)	// wheel angle for full steering
-#define VR_WHEEL_DEADZONE	(4.0f * (float)PI / 180.0f)
+#define VR_WHEEL_FULL_LOCK	(40.0f * (float)PI / 180.0f)	// wheel angle for full steering
+#define VR_WHEEL_DEADZONE	(3.0f * (float)PI / 180.0f)
 #define VR_SEAT_MIN	(-0.25f)
 #define VR_SEAT_MAX	(0.25f)
 #include "vr/vr_cockpit3d.inc"
@@ -233,21 +233,23 @@ static void VR_OnSimFrame( void )
 	vrCur = s;
 	vrSnapTime = vrSimTime;
 
-	// steering for the next physics frame (pulse width modulation of left/right)
+	// the physics frame just used vrSteerDecision: book it against the pulse width accumulator
 	if (GameMode == GAME_IN_PROGRESS && fabsf(vrSteerAmount) > 0.02f)
 	{
-		vrSteerPwm += vrSteerAmount;
-		if (vrSteerPwm > 1.0f) vrSteerPwm = 1.0f;
-		if (vrSteerPwm < -1.0f) vrSteerPwm = -1.0f;
-		if (vrSteerPwm >= 0.5f) { vrSteerDecision = 1; vrSteerPwm -= 1.0f; }
-		else if (vrSteerPwm <= -0.5f) { vrSteerDecision = -1; vrSteerPwm += 1.0f; }
-		else vrSteerDecision = 0;
+		vrSteerPwm += vrSteerAmount - (float)vrSteerDecision;
+		if (vrSteerPwm > 0.5f) vrSteerPwm = 0.5f;
+		if (vrSteerPwm < -0.5f) vrSteerPwm = -0.5f;
 	}
 	else
-	{
 		vrSteerPwm = 0.0f;
-		vrSteerDecision = 0;
-	}
+}
+
+// left/right for the coming physics frame, from the newest steering amount
+static void VR_SteerDecide( void )
+{
+	if (GameMode != GAME_IN_PROGRESS || fabsf(vrSteerAmount) <= 0.02f) { vrSteerDecision = 0; return; }
+	float v = vrSteerPwm + vrSteerAmount;
+	vrSteerDecision = (v >= 0.5f) ? 1 : ((v <= -0.5f) ? -1 : 0);
 }
 
 static VRSnap VR_Interpolated( void )
@@ -568,6 +570,7 @@ static void VR_HandleInput( const VRInput &in )
 		vrSteerAmount = 0.0f;
 	vrStickSteering = fabsf(stick) > 0.2f;
 
+	VR_SteerDecide();
 	DWORD input = 0;
 	if (GameMode == GAME_IN_PROGRESS)
 	{
@@ -749,7 +752,10 @@ static void VR_RenderRace( const glm::mat4 &viewIn, const VRFov &fov )
 
 	if (vrCockpitMode == 0)
 	{
-		// 3D cockpit, then the race messages (opponent name, race won/lost) floating ahead
+		// 3D cockpit, always in front of the world: in tight or banked curves the road
+		// can come closer than the car body, so the cockpit gets its own depth layer
+		glDepthMask(GL_TRUE);
+		glClear(GL_DEPTH_BUFFER_BIT);
 		VR_DrawCockpit3D(proj * view);
 		float d = 2.4f;
 		float hh = d * tanf(static_cast<float>(D3DX_PI) / 8.0f);
