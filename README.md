@@ -34,6 +34,7 @@ Grundlage ist der Open-Source-Nachbau [Stunt Car Remake](https://github.com/ptit
 | Rennen | (X) | Auto umdrehen |
 | Rennen | Menü-Taste (links) | Pause |
 | Rennen | (B) | Zurück zum Menü |
+| Rennen | rechter Stick hoch/runter | Cockpit größer/kleiner (wird gespeichert) |
 | überall | (Y) | Blick zentrieren |
 
 Zu Rennbeginn wird die Sitzposition automatisch auf deinen Kopf zentriert. Am besten im Sitzen spielen.

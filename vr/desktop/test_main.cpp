@@ -18,6 +18,7 @@
 #include "../third_party/stb_image_write.h"
 
 void VR_DebugSetFlatRace(bool flat);
+void VR_DebugSetCockpitScale(float s);
 void VR_DebugCamera(double* x, double* z, double* yaw);
 GLuint VR_DebugHudTexture();
 extern int TrackID_dummy;
@@ -105,6 +106,12 @@ int main(int argc, char** argv)
 	VRInput go = none; go.rtrigger = 1.0f;
 	step(72 * 4, none);     // drop start
 	step(72 * 3, go);
+	for (float sc : {1.0f, 1.8f, 2.4f}) {
+		VR_DebugSetCockpitScale(sc);
+		char nm[64]; snprintf(nm, 64, "cockpit_%.1f.png", sc);
+		renderEye(nm, glm::mat4(1), fov, EW, EH);
+	}
+	VR_DebugSetCockpitScale(1.8f);
 	renderEye("race_left.png", glm::translate(glm::mat4(1), glm::vec3(-0.032f, 0, 0)), fov, EW, EH);
 	renderEye("race_right.png", glm::translate(glm::mat4(1), glm::vec3(0.032f, 0, 0)), fov, EW, EH);
 	glm::mat4 lookLeft = glm::rotate(glm::mat4(1), glm::radians(60.f), glm::vec3(0, 1, 0));

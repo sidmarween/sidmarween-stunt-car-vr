@@ -1304,7 +1304,7 @@ static void HandleTrackPreview( CDXUTTextHelper &txtHelper )
 	txtHelper.DrawTextLine( L"Controller during game :-" );
 	txtHelper.DrawTextLine( L"  Stick = Steer, Right trigger = Accelerate, Left trigger = Brake, Grip/(A) = Boost" );
 	txtHelper.DrawTextLine( L"  (X) = Point car in opposite direction, Menu button = Pause, (Y) = Recenter view" );
-	txtHelper.DrawTextLine( L"  (B) = Back to track menu" );
+	txtHelper.DrawTextLine( L"  (B) = Back to track menu,  Right stick up/down = cockpit size" );
 #else
 	txtHelper.DrawFormattedTextLine( L"Selected track - " STRING L".  Press 'S' to start game", (TrackID == NO_TRACK ? L"None" : GetTrackName(TrackID)));
 	txtHelper.DrawTextLine( L"'M' for track menu, Escape to quit");

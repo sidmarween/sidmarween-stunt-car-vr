@@ -56,6 +56,31 @@ static float vrHapticTimer = 0.0f, vrHapticAmp = 0.0f;
 static bool vrDebugFlat = false;
 static bool vrShowOwnCar = false;		// draw the player's own car body around the driver
 static bool vrShowCockpit = true;		// show the original 2D cockpit as a panel
+static float vrCockpitScale = 1.8f;		// 1.0 = original field of view, bigger = more immersive
+static bool vrCockpitDirty = false;
+#define VR_COCKPIT_MIN	1.0f
+#define VR_COCKPIT_MAX	2.6f
+#define VR_SETTINGS_FILE	"vr_settings.txt"
+
+static void VR_LoadSettings( void )
+{
+	FILE *f = fopen(VR_SETTINGS_FILE, "r");
+	if (!f) return;
+	float v;
+	if (fscanf(f, "cockpit_scale=%f", &v) == 1 && v >= VR_COCKPIT_MIN && v <= VR_COCKPIT_MAX)
+		vrCockpitScale = v;
+	fclose(f);
+}
+
+static void VR_SaveSettings( void )
+{
+	FILE *f = fopen(VR_SETTINGS_FILE, "w");
+	if (!f) return;
+	fprintf(f, "cockpit_scale=%.2f\n", vrCockpitScale);
+	fclose(f);
+}
+
+void VR_DebugSetCockpitScale( float s ) { vrCockpitScale = s; }
 
 static double VR_AngleDiff( double a, double b )	// b - a on the 65536 circle
 {
@@ -307,6 +332,7 @@ bool VR_GameInit()
 	DSSetMode();
 
 	vrHud.Create(VR_HUD_W, VR_HUD_H);
+	VR_LoadSettings();
 
 	// start with the first track selected so the menu has something to show
 	keyPress = SDLK_1;
@@ -351,6 +377,19 @@ static void VR_HandleInput( const VRInput &in )
 		if (VR_Pressed(in.b, old.b)) VR_GoToTrackMenu();
 		if (VR_Pressed(in.x, old.x)) keyPress = 'R';
 		if (VR_Pressed(in.menu, old.menu)) bPaused = !bPaused;
+		// right stick up/down: cockpit size
+		if (fabsf(in.ry) > 0.5f && fabsf(in.ry) > fabsf(in.rx))
+		{
+			vrCockpitScale += (in.ry > 0 ? 1.0f : -1.0f) * 0.012f;
+			if (vrCockpitScale < VR_COCKPIT_MIN) vrCockpitScale = VR_COCKPIT_MIN;
+			if (vrCockpitScale > VR_COCKPIT_MAX) vrCockpitScale = VR_COCKPIT_MAX;
+			vrCockpitDirty = true;
+		}
+		else if (vrCockpitDirty)
+		{
+			VR_SaveSettings();
+			vrCockpitDirty = false;
+		}
 		break;
 	}
 
@@ -501,7 +540,7 @@ static void VR_RenderRace( const glm::mat4 &view, const VRFov &fov )
 	vrr::SetViewOverride(NULL);
 
 	// cockpit panel, fixed to the car, covering the original 45 degree field of view
-	float halfH = VR_COCKPIT_DIST * tanf(static_cast<float>(D3DX_PI) / 8.0f);
+	float halfH = VR_COCKPIT_DIST * tanf(static_cast<float>(D3DX_PI) / 8.0f) * vrCockpitScale;
 	float halfW = halfH * static_cast<float>(VR_HUD_W) / static_cast<float>(VR_HUD_H);
 	float c[12];
 	VR_Quad(c, glm::vec3(0.0f, 0.0f, -VR_COCKPIT_DIST), halfW, halfH);
