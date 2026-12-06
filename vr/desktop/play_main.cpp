@@ -9,6 +9,7 @@
 #include <math.h>
 #include <string>
 #include <vector>
+#include <algorithm>
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include "../vr_game.h"
@@ -82,6 +83,15 @@ int main(int argc, char** argv)
 		if (st.touching) {
 			if (err > 25) in.lx = -1.0f;
 			else if (err < -25) in.lx = 1.0f;
+		}
+		if (getenv("WHEELTEST")) {
+			// steer with "controllers": proportional wheel angle from the lateral error
+			in.lx = 0;
+			float ang = st.touching ? std::max(-1.2f, std::min(1.2f, err * 0.006f)) : 0.0f;   // err>0 -> steer left -> positive angle
+			in.handValid[0] = in.handValid[1] = true;
+			in.handPos[0] = glm::vec3(-0.2f * cosf(ang), -0.4f - 0.2f * sinf(ang), -0.4f);
+			in.handPos[1] = glm::vec3(0.2f * cosf(ang), -0.4f + 0.2f * sinf(ang), -0.4f);
+			if (f == 72 * 20) shot("wheel_turn.png");
 		}
 		if (getenv("BRAKETEST")) {
 			in.lx = 0; if (st.touching) { if (err > 25) in.lx = -1.0f; else if (err < -25) in.lx = 1.0f; }

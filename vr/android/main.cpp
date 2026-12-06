@@ -202,6 +202,8 @@ struct App
 	XrAction aAction = XR_NULL_HANDLE, bAction = XR_NULL_HANDLE, xAction = XR_NULL_HANDLE, yAction = XR_NULL_HANDLE;
 	XrAction menuAction = XR_NULL_HANDLE, hapticAction = XR_NULL_HANDLE;
 	XrAction lthumbAction = XR_NULL_HANDLE, rthumbAction = XR_NULL_HANDLE;
+	XrAction poseAction = XR_NULL_HANDLE;
+	XrSpace handSpace[2] = {XR_NULL_HANDLE, XR_NULL_HANDLE};
 	XrPath handPaths[2] = {XR_NULL_PATH, XR_NULL_PATH};
 
 	glm::mat4 recenter = glm::mat4(1.0f);   // maps LOCAL space into the "driver seat" space
@@ -370,6 +372,7 @@ static bool InitXr(App& a)
 	a.lthumbAction = MakeAction(a, XR_ACTION_TYPE_BOOLEAN_INPUT, "lthumb_click", "Left stick click", false);
 	a.rthumbAction = MakeAction(a, XR_ACTION_TYPE_BOOLEAN_INPUT, "rthumb_click", "Right stick click", false);
 	a.hapticAction = MakeAction(a, XR_ACTION_TYPE_VIBRATION_OUTPUT, "haptic", "Vibration", true);
+	a.poseAction = MakeAction(a, XR_ACTION_TYPE_POSE_INPUT, "hand_pose", "Hand pose", true);
 
 	XrActionSuggestedBinding b[] = {
 		{a.stickAction, Path(a, "/user/hand/left/input/thumbstick")},
@@ -387,6 +390,8 @@ static bool InitXr(App& a)
 		{a.rthumbAction, Path(a, "/user/hand/right/input/thumbstick/click")},
 		{a.hapticAction, Path(a, "/user/hand/left/output/haptic")},
 		{a.hapticAction, Path(a, "/user/hand/right/output/haptic")},
+		{a.poseAction, Path(a, "/user/hand/left/input/grip/pose")},
+		{a.poseAction, Path(a, "/user/hand/right/input/grip/pose")},
 	};
 	XrInteractionProfileSuggestedBinding sb = {XR_TYPE_INTERACTION_PROFILE_SUGGESTED_BINDING};
 	sb.interactionProfile = Path(a, "/interaction_profiles/oculus/touch_controller");
@@ -398,6 +403,15 @@ static bool InitXr(App& a)
 	att.countActionSets = 1;
 	att.actionSets = &a.actionSet;
 	XR_CHECK(xrAttachSessionActionSets(a.session, &att));
+
+	for (int h = 0; h < 2; h++)
+	{
+		XrActionSpaceCreateInfo asi = {XR_TYPE_ACTION_SPACE_CREATE_INFO};
+		asi.action = a.poseAction;
+		asi.subactionPath = a.handPaths[h];
+		asi.poseInActionSpace.orientation.w = 1.0f;
+		XR_CHECK(xrCreateActionSpace(a.session, &asi, &a.handSpace[h]));
+	}
 	return true;
 }
 
@@ -444,7 +458,9 @@ static void Vibrate(App& a, int hand, float amplitude)
 	xrApplyHapticFeedback(a.session, &hi, (XrHapticBaseHeader*)&v);
 }
 
-static VRInput ReadInput(App& a)
+static glm::mat4 PoseToMat(const XrPosef& p);
+
+static VRInput ReadInput(App& a, XrTime t)
 {
 	VRInput in;
 	XrActiveActionSet as = {a.actionSet, XR_NULL_PATH};
@@ -465,6 +481,18 @@ static VRInput ReadInput(App& a)
 	in.menu = GetBool(a, a.menuAction);
 	in.lthumb = GetBool(a, a.lthumbAction);
 	in.rthumb = GetBool(a, a.rthumbAction);
+	for (int h = 0; h < 2; h++)
+	{
+		XrSpaceLocation loc = {XR_TYPE_SPACE_LOCATION};
+		if (a.handSpace[h] && XR_SUCCEEDED(xrLocateSpace(a.handSpace[h], a.localSpace, t, &loc)) &&
+			(loc.locationFlags & XR_SPACE_LOCATION_POSITION_VALID_BIT) &&
+			(loc.locationFlags & XR_SPACE_LOCATION_POSITION_TRACKED_BIT))
+		{
+			glm::vec4 p = a.recenter * glm::vec4(loc.pose.position.x, loc.pose.position.y, loc.pose.position.z, 1.0f);
+			in.handPos[h] = glm::vec3(p);
+			in.handValid[h] = true;
+		}
+	}
 	return in;
 }
 
@@ -550,7 +578,7 @@ static void RenderFrame(App& a)
 
 	// game update (input only while focused)
 	VRInput in;
-	if (a.state == XR_SESSION_STATE_FOCUSED) in = ReadInput(a);
+	if (a.state == XR_SESSION_STATE_FOCUSED) in = ReadInput(a, fs.predictedDisplayTime);
 	VRHaptics hp;
 	VR_GameUpdate(dt, in, &hp);
 	if (a.state == XR_SESSION_STATE_FOCUSED)

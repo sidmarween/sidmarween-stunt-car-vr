@@ -1303,8 +1303,8 @@ static void HandleTrackPreview( CDXUTTextHelper &txtHelper )
 
 	txtHelper.SetInsertionPos( static_cast<int>((2+(wideScreen?10:0)) * textScale), static_cast<int>(pd3dsdBackBuffer->Height-15*6*textScale) );
 	txtHelper.DrawTextLine( L"Controller during game :-" );
-	txtHelper.DrawTextLine( L"  Stick = Steer, Right trigger = Gas (analog), Left trigger = Brake (analog), Grip/(A) = Boost" );
-	txtHelper.DrawTextLine( L"  (X) = Point car in opposite direction, Menu button = Pause, (Y) = Recenter view" );
+	txtHelper.DrawTextLine( L"  Steer: turn both controllers like a wheel (or stick), Right trigger = Gas, Left trigger = Brake, (A) = Boost" );
+	txtHelper.DrawTextLine( L"  (X) = Point car in opposite direction, Menu = Pause, (Y) = Recenter, Left stick click = wheel on/off" );
 	txtHelper.DrawTextLine( L"  (B) = Back to track menu,  Right stick click = 3D / classic cockpit, up/down = seat height" );
 #else
 	txtHelper.DrawFormattedTextLine( L"Selected track - " STRING L".  Press 'S' to start game", (TrackID == NO_TRACK ? L"None" : GetTrackName(TrackID)));

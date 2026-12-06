@@ -150,8 +150,8 @@ static void VR_BuildCockpit( CpMesh &m )
 	m.Quad(glm::vec3(-sx, -0.78f, 0.47f), glm::vec3(sx, -0.78f, 0.47f), glm::vec3(sx, -0.3f, 0.47f), glm::vec3(-sx, -0.3f, 0.47f), CP_BODY_DARK);
 
 	// dashboard
-	m.Box(glm::vec3(-sx, -0.5f, -0.82f), glm::vec3(sx, -0.33f, -0.58f), CP_DASH);
-	m.Box(glm::vec3(-sx, -0.33f, -0.82f), glm::vec3(sx, -0.30f, -0.62f), CP_DASH_DARK);	// top lip
+	m.Box(glm::vec3(-sx, -0.6f, -0.82f), glm::vec3(sx, -0.44f, -0.6f), CP_DASH);
+	m.Box(glm::vec3(-sx, -0.44f, -0.82f), glm::vec3(sx, -0.41f, -0.64f), CP_DASH_DARK);	// top lip
 
 	// bonnet: long nose in front of the windscreen
 	glm::vec3 b0(-sx, -0.36f, -0.82f), b1(sx, -0.36f, -0.82f), b2(0.5f, -0.6f, -2.55f), b3(-0.5f, -0.6f, -2.55f);
@@ -173,7 +173,7 @@ static void VR_BuildCockpit( CpMesh &m )
 		}
 
 	// roll cage
-	glm::vec3 aL(-sx + 0.02f, -0.33f, -0.8f), aR(sx - 0.02f, -0.33f, -0.8f);
+	glm::vec3 aL(-sx + 0.02f, -0.41f, -0.8f), aR(sx - 0.02f, -0.41f, -0.8f);
 	glm::vec3 tL(-0.5f, 0.34f, -0.42f), tR(0.5f, 0.34f, -0.42f);
 	glm::vec3 rL(-0.54f, 0.36f, 0.25f), rR(0.54f, 0.36f, 0.25f);
 	glm::vec3 hL(-sx - 0.02f, -0.36f, 0.42f), hR(sx + 0.02f, -0.36f, 0.42f);
@@ -200,16 +200,25 @@ static void VR_BuildCockpit( CpMesh &m )
 
 	// steering wheel (tilted towards the driver)
 	{
-		glm::vec3 centre(0.0f, -0.5f, -0.46f);
-		glm::mat4 tilt = glm::rotate(glm::mat4(1.0f), glm::radians(-55.0f), glm::vec3(1, 0, 0));
+		glm::vec3 centre(0.0f, -0.47f, -0.44f);
+		glm::mat4 tilt = glm::rotate(glm::mat4(1.0f), glm::radians(-48.0f), glm::vec3(1, 0, 0));
 		tilt = glm::rotate(tilt, vrSteerAngle, glm::vec3(0, 0, 1));
 		auto P = [&](float x, float y) { return centre + glm::vec3(tilt * glm::vec4(x, y, 0, 0)); };
 		const int seg = 18;
-		const float R = 0.15f;
+		const float R = 0.16f;
 		for (int i = 0; i < seg; i++)
 		{
 			float a0 = 2.0f * (float)PI * i / seg, a1 = 2.0f * (float)PI * (i + 1) / seg;
 			m.Tube(P(R * cosf(a0), R * sinf(a0)), P(R * cosf(a1), R * sinf(a1)), 0.018f, (i == seg / 4) ? CP_FRAME_HI : CP_BLACK, 6);
+		}
+		// gloves on the rim while steering with the controllers
+		if (vrHandsOnWheel)
+		{
+			for (int h = -1; h <= 1; h += 2)
+			{
+				glm::vec3 g = P(h * R, 0.0f);
+				m.Box(g - glm::vec3(0.035f, 0.035f, 0.035f), g + glm::vec3(0.035f, 0.035f, 0.035f), RGBA_MAKE(60, 60, 70, 255));
+			}
 		}
 		m.Tube(P(-R, 0), P(R, 0), 0.012f, CP_CHROME, 5);
 		m.Tube(P(0, 0), P(0, -R), 0.012f, CP_CHROME, 5);
@@ -321,8 +330,8 @@ static void VR_DrawCockpit3D( const glm::mat4 &projView )
 	// dashboard display, sitting on the dashboard and tilted towards the driver
 	if (vrDash.color)
 	{
-		float w = 0.34f, h = w * VR_DASH_H / VR_DASH_W;
-		glm::vec3 c(0.0f, -0.255f, -0.62f);
+		float w = 0.36f, h = w * VR_DASH_H / VR_DASH_W;
+		glm::vec3 c(0.0f, -0.345f, -0.7f);
 		glm::vec3 right(1, 0, 0), up = glm::normalize(glm::vec3(0, 1, 0.55f));
 		glm::vec3 tl = c - right * (w / 2) + up * (h / 2), tr = c + right * (w / 2) + up * (h / 2);
 		glm::vec3 br = c + right * (w / 2) - up * (h / 2), bl = c - right * (w / 2) - up * (h / 2);

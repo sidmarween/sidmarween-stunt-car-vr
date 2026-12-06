@@ -14,6 +14,9 @@ struct VRInput {
 	bool a = false, b = false, x = false, y = false;
 	bool menu = false;
 	bool lthumb = false, rthumb = false;   // thumbstick clicks
+	// controller positions in seat space (metres, same space as the eye poses)
+	bool handValid[2] = {false, false};    // 0 = left, 1 = right
+	glm::vec3 handPos[2];
 };
 
 struct VRHaptics {
